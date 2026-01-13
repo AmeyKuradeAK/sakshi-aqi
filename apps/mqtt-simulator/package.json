@@ -1,0 +1,19 @@
+{
+    "name": "mqtt-simulator",
+    "version": "1.0.0",
+    "private": true,
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc"
+    },
+    "dependencies": {
+        "mqtt": "^5.3.5",
+        "dotenv": "^16.4.1",
+        "@sakshi-aqi/shared": "workspace:*"
+    },
+    "devDependencies": {
+        "tsx": "^4.7.1",
+        "typescript": "^5.3.3",
+        "@types/node": "^20.11.19"
+    }
+}
