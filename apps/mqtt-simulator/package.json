@@ -9,7 +9,7 @@
     "dependencies": {
         "mqtt": "^5.3.5",
         "dotenv": "^16.4.1",
-        "@sakshi-aqi/shared": "workspace:*"
+        "@sakshi-aqi/shared": "*"
     },
     "devDependencies": {
         "tsx": "^4.7.1",

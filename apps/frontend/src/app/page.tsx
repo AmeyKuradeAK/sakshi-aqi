@@ -1,195 +1,202 @@
 "use client";
 
 import { useLatestAQI, useHistoryAQI } from '@/lib/hooks';
-import { Card } from '@/components/ui/card';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Activity, Wind, Droplets, Sun, CloudRain, Zap } from 'lucide-react';
-import clsx from 'clsx';
 
-function StatusBadge({ value, type }: { value: number; type: 'co' | 'o3' | 'nh3' }) {
-  let status = 'Good';
-  let color = 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+// Helper to get AQI status
+function getAQIStatus(co: number, o3: number, nh3: number) {
+  const maxValue = Math.max(co, nh3 * 2);
+  if (maxValue < 30) return { level: 'Good', color: '#00D9FF' };
+  if (maxValue < 60) return { level: 'Moderate', color: '#00D9FF' };
+  if (maxValue < 100) return { level: 'Unhealthy', color: '#FF6B6B' };
+  return { level: 'Hazardous', color: '#FF6B6B' };
+}
 
-  // Simple threshold logic
-  if (type === 'co' && value > 50) { status = 'Poor'; color = 'bg-orange-500/20 text-orange-400 border-orange-500/30'; }
-  if (type === 'co' && value > 100) { status = 'Hazardous'; color = 'bg-red-500/20 text-red-400 border-red-500/30'; }
-  // ... similar for others
-
+// Metric Card Component
+function MetricCard({
+  label,
+  value,
+  unit,
+  icon,
+  live = true
+}: {
+  label: string;
+  value: number | string;
+  unit: string;
+  icon: string;
+  live?: boolean;
+}) {
   return (
-    <span className={clsx("px-2 py-1 rounded-full text-xs font-medium border backdrop-blur-sm", color)}>
-      {status}
-    </span>
+    <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5 hover:border-[#00D9FF]/50 transition-all duration-300">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">{icon}</span>
+          <span className="text-[#8B949E] text-sm font-medium">{label}</span>
+        </div>
+        {live && (
+          <span className="flex items-center gap-1.5 text-xs text-[#00D9FF]">
+            <span className="w-1.5 h-1.5 bg-[#00D9FF] rounded-full animate-pulse"></span>
+            LIVE
+          </span>
+        )}
+      </div>
+      <div className="flex items-baseline gap-2">
+        <span className="text-3xl font-semibold text-[#F0F6FC] metric-value">{value}</span>
+        <span className="text-[#8B949E] text-sm">{unit}</span>
+      </div>
+    </div>
+  );
+}
+
+// AQI Circle Component
+function AQICircle({ value, status, color }: { value: number; status: string; color: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <div
+        className="w-32 h-32 rounded-full flex items-center justify-center border-4 relative"
+        style={{
+          borderColor: color,
+          boxShadow: `0 0 30px ${color}40`
+        }}
+      >
+        <span className="text-4xl font-bold text-[#F0F6FC]">{value}</span>
+      </div>
+      <span className="mt-3 text-lg font-medium" style={{ color }}>{status}</span>
+      <span className="text-[#8B949E] text-sm">AQI</span>
+    </div>
   );
 }
 
 export default function Dashboard() {
-  const { data: latest, loading } = useLatestAQI();
+  const { data: latest, loading, error } = useLatestAQI();
   const history = useHistoryAQI();
 
-  if (loading) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 pb-20">
-      <div className="flex flex-col items-center gap-4">
-        <Activity className="w-10 h-10 animate-spin text-indigo-500" />
-        <p className="animate-pulse">Connecting to Live Stream...</p>
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-2 border-[#00D9FF] border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-[#8B949E]">Loading sensor data...</p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
-  if (!latest) return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
-      <p>No Data Available. Start the simulator.</p>
-    </div>
-  );
+  if (error || !latest) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-[#8B949E] mb-2">{error || "No data available"}</p>
+          <p className="text-[#30363D] text-sm">Waiting for sensor data from Firestore...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const aqi = getAQIStatus(latest.co, latest.o3, latest.nh3);
+  const aqiValue = Math.round(latest.co + (latest.nh3 * 2) + (latest.o3 * 100));
 
   return (
-    <main className="min-h-screen bg-[#0B0F19] text-slate-200 p-6 md:p-12 font-sans selection:bg-indigo-500/30">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <main className="min-h-screen bg-[#0D1117] p-6 md:p-8">
+      <div className="max-w-7xl mx-auto">
 
         {/* Header */}
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-end border-b border-indigo-500/10 pb-6 gap-4">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 pb-6 border-b border-[#30363D]">
           <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-              AQI Monitor
-            </h1>
-            <p className="text-slate-500 mt-2 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live from ESP32 Sensor Grid
-            </p>
+            <h1 className="text-2xl font-bold text-[#F0F6FC]">Air Quality Dashboard</h1>
+            <p className="text-[#8B949E] text-sm mt-1">Real-time monitoring from ESP32 sensors</p>
           </div>
-          <div className="text-right">
-            <div className="text-5xl font-mono font-light tracking-tighter text-white">
-              {latest.temp}°<span className="text-2xl text-slate-600">C</span>
-            </div>
-            <div className="text-sm text-slate-500 uppercase tracking-widest mt-1">Temperature</div>
+          <div className="flex items-center gap-4 mt-4 md:mt-0">
+            <span className="flex items-center gap-2 px-3 py-1.5 bg-[#161B22] border border-[#30363D] rounded-lg text-sm">
+              <span className="w-2 h-2 bg-[#00D9FF] rounded-full animate-pulse"></span>
+              <span className="text-[#F0F6FC]">ESP32_01</span>
+            </span>
+            <span className="text-[#8B949E] text-sm">
+              Last updated: {new Date().toLocaleTimeString()}
+            </span>
           </div>
         </header>
 
         {/* Main Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
 
-          {/* CO Sensor */}
-          <Card className="p-6 bg-slate-900/50 border-slate-800/60 backdrop-blur-xl relative overflow-hidden group hover:border-indigo-500/30 transition-all duration-500">
-            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-              <CloudRain size={80} />
-            </div>
-            <div className="flex justify-between items-start mb-8">
-              <div className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400">
-                <Wind size={24} />
-              </div>
-              <StatusBadge value={latest.co} type="co" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-slate-500 text-sm font-medium uppercase tracking-wider">Carbon Monoxide</h3>
-              <p className="text-3xl font-semibold text-white tracking-tight">
-                {latest.co} <span className="text-lg text-slate-600 font-normal">ppm</span>
-              </p>
-            </div>
-            {/* Mini Sparkline could go here */}
-          </Card>
+          {/* Left: AQI Index */}
+          <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-6 flex flex-col items-center justify-center">
+            <h3 className="text-[#8B949E] text-sm font-medium mb-6">Air Quality Index</h3>
+            <AQICircle value={aqiValue} status={aqi.level} color={aqi.color} />
+            <p className="text-[#8B949E] text-xs mt-6 text-center max-w-[180px]">
+              Based on CO, O3, and NH3 concentration levels
+            </p>
+          </div>
 
-          {/* O3 Sensor */}
-          <Card className="p-6 bg-slate-900/50 border-slate-800/60 backdrop-blur-xl group hover:border-purple-500/30 transition-all duration-500">
-            <div className="flex justify-between items-start mb-8">
-              <div className="p-3 bg-purple-500/10 rounded-2xl text-purple-400">
-                <Zap size={24} />
-              </div>
-              <StatusBadge value={latest.o3} type="o3" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-slate-500 text-sm font-medium uppercase tracking-wider">Ozone (O3)</h3>
-              <p className="text-3xl font-semibold text-white tracking-tight">
-                {latest.o3} <span className="text-lg text-slate-600 font-normal">ppm</span>
-              </p>
-            </div>
-          </Card>
-
-          {/* NH3 Sensor */}
-          <Card className="p-6 bg-slate-900/50 border-slate-800/60 backdrop-blur-xl group hover:border-emerald-500/30 transition-all duration-500">
-            <div className="flex justify-between items-start mb-8">
-              <div className="p-3 bg-emerald-500/10 rounded-2xl text-emerald-400">
-                <Activity size={24} />
-              </div>
-              <StatusBadge value={latest.nh3} type="nh3" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-slate-500 text-sm font-medium uppercase tracking-wider">Ammonia (NH3)</h3>
-              <p className="text-3xl font-semibold text-white tracking-tight">
-                {latest.nh3} <span className="text-lg text-slate-600 font-normal">ppm</span>
-              </p>
-            </div>
-          </Card>
-
-          {/* Environmental */}
-          <Card className="p-6 bg-gradient-to-br from-slate-900/50 to-indigo-900/20 border-slate-800/60 backdrop-blur-xl">
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Droplets className="text-blue-400" size={18} />
-                  <span className="text-slate-400">Humidity</span>
-                </div>
-                <span className="text-xl font-medium text-blue-100">{latest.hum}%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Sun className="text-amber-400" size={18} />
-                  <span className="text-slate-400">Light (LDR)</span>
-                </div>
-                <span className="text-xl font-medium text-amber-100">{latest.ldr}</span>
-              </div>
-            </div>
-          </Card>
+          {/* Right: Metrics Grid */}
+          <div className="lg:col-span-3 grid grid-cols-2 md:grid-cols-3 gap-4">
+            <MetricCard label="CO" value={latest.co.toFixed(1)} unit="ppm" icon="💨" />
+            <MetricCard label="O₃" value={latest.o3.toFixed(3)} unit="ppm" icon="⚡" />
+            <MetricCard label="NH₃" value={latest.nh3.toFixed(1)} unit="ppm" icon="🧪" />
+            <MetricCard label="Temperature" value={latest.temp.toFixed(1)} unit="°C" icon="🌡️" />
+            <MetricCard label="Humidity" value={latest.hum.toFixed(0)} unit="%" icon="💧" />
+            <MetricCard label="Light" value={latest.ldr} unit="lux" icon="☀️" />
+          </div>
         </div>
 
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-96">
-          <Card className="lg:col-span-2 p-6 bg-slate-900/50 border-slate-800/60 backdrop-blur-xl flex flex-col">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-medium text-white">Pollutant Trends (Last 24h)</h3>
-              <div className="flex gap-4 text-xs">
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-indigo-500"></span> CO</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-500"></span> O3</span>
-              </div>
+        {/* Chart Section */}
+        <div className="mt-6 bg-[#161B22] border border-[#30363D] rounded-xl p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="text-[#F0F6FC] font-medium">Pollutant Trends</h3>
+            <div className="flex items-center gap-4 text-xs text-[#8B949E]">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#00D9FF]"></span> CO
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#8B949E]"></span> NH₃
+              </span>
             </div>
+          </div>
 
-            <div className="flex-1 w-full min-h-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={history}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis
-                    dataKey="timestamp"
-                    tick={{ fill: '#64748b', fontSize: 10 }}
-                    tickFormatter={(val) => new Date(val).getHours() + ':00'}
-                  />
-                  <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#f8fafc' }}
-                    itemStyle={{ fontSize: 12 }}
-                  />
-                  <Line type="monotone" dataKey="co" stroke="#6366f1" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="nh3" stroke="#10b981" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-
-          <Card className="p-6 bg-slate-900/50 border-slate-800/60 backdrop-blur-xl relative overflow-hidden group">
-            <h3 className="text-lg font-medium text-white mb-4">System Status</h3>
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                <div className="text-sm text-emerald-200">MQTT Stream Active</div>
-              </div>
-
-              <div className="text-xs text-slate-500 mt-8 leading-relaxed">
-                Last updated: <span className="text-slate-300 font-mono">{new Date().toLocaleTimeString()}</span>
-                <br />
-                Device ID: <span className="text-slate-300 font-mono">ESP32_AQI_NODE_01</span>
-              </div>
-
-              <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-indigo-500/20 blur-3xl rounded-full pointer-events-none group-hover:bg-indigo-500/30 transition-all" />
-            </div>
-          </Card>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={history}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#30363D" />
+                <XAxis
+                  dataKey="timestamp"
+                  tick={{ fill: '#8B949E', fontSize: 11 }}
+                  tickFormatter={(val) => new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  stroke="#30363D"
+                />
+                <YAxis tick={{ fill: '#8B949E', fontSize: 11 }} stroke="#30363D" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#161B22',
+                    borderColor: '#30363D',
+                    borderRadius: '8px',
+                    color: '#F0F6FC'
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="co"
+                  stroke="#00D9FF"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4, fill: '#00D9FF' }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="nh3"
+                  stroke="#8B949E"
+                  strokeWidth={2}
+                  dot={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
+
+        {/* Footer */}
+        <footer className="mt-8 text-center text-[#30363D] text-xs">
+          Polling Firestore every 60 seconds • Data from ESP32 via MQTT
+        </footer>
 
       </div>
     </main>

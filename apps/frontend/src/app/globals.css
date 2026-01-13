@@ -5,12 +5,47 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Premium 2-color theme: Dark + Cyan */
 :root {
-  --background: #0B0F19;
-  --foreground: #ededed;
+  --bg-primary: #0D1117;
+  --bg-secondary: #161B22;
+  --bg-card: #21262D;
+  --border: #30363D;
+  --text-primary: #F0F6FC;
+  --text-secondary: #8B949E;
+  --accent: #00D9FF;
+  --accent-glow: rgba(0, 217, 255, 0.15);
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Utility classes */
+.glow {
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.metric-value {
+  font-variant-numeric: tabular-nums;
 }

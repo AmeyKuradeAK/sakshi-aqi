@@ -1,16 +1,19 @@
 {
     "name": "sakshi-aqi",
     "private": true,
+    "workspaces": [
+        "packages/*",
+        "apps/*"
+    ],
     "scripts": {
-        "dev:simulator": "pnpm --filter mqtt-simulator dev",
-        "dev:middleware": "pnpm --filter middleware dev",
-        "dev:frontend": "pnpm --filter frontend dev",
-        "build": "pnpm -r build",
-        "lint": "pnpm -r lint"
+        "dev:simulator": "npm run dev --workspace=mqtt-simulator",
+        "dev:middleware": "npm run dev --workspace=middleware",
+        "dev:frontend": "npm run dev --workspace=frontend",
+        "build": "npm run build --workspaces --if-present",
+        "lint": "npm run lint --workspaces --if-present"
     },
     "devDependencies": {
         "typescript": "^5.3.0",
         "@types/node": "^20.0.0"
-    },
-    "packageManager": "pnpm@8.0.0"
+    }
 }
